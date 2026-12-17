@@ -19,6 +19,10 @@ Il sensore a ultrasuoni invia un impulso e misura il tempo impiegato dall’eco 
 
 La misurazione viene ripetuta ogni due secondi. Se la distanza calcolata non è valida, per esempio se è negativa o fuori dall’intervallo previsto, il sistema visualizza un messaggio di errore.
 
+## Formule
+Velocità del suono: v = 331.3 + 0.606 · T (m/s, T in °C)
+Distanza: d = (t / 2) · v (il tempo t comprende andata e ritorno)
+
 ## Software e visualizzazione
 
 Il programma dovrà gestire i sensori e il display, collegare l’ESP32 alla rete Wi-Fi e rendere disponibili i dati su una pagina web. La pagina mostrerà la distanza, la temperatura e la velocità del suono corrispondente a quella temperatura.
