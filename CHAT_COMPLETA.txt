@@ -1,0 +1,945 @@
+==========================================================================
+ CRONOLOGIA COMPLETA DELLA CHAT - PROGETTO MR_DistanzaTemperatura
+ Domande dell'utente e risposte di Claude (assistente AI di Anthropic)
+==========================================================================
+Nota: nelle risposte i file di codice venivano creati e consegnati come
+allegati. Il codice della versione FINALE e' riportato per intero in fondo
+a questo file (APPENDICE). Nei messaggi sotto, i punti in cui sono stati
+consegnati file sono indicati tra parentesi quadre.
+
+
+##########################################################################
+ SCAMBIO 1
+##########################################################################
+
+------------------------------ UTENTE ------------------------------------
+MR_DistanzaTemperatura
+Obiettivo dell’esperienza
+Realizzare un sistema che misuri la distanza di un oggetto con un sensore a ultrasuoni e tenga conto della temperatura nel calcolo, poiché questa influisce sulla velocità del suono. La misurazione sarà visualizzata su un display e su una pagina web.
+Componenti previsti
+(Componenti che sono stati ipotizzati durante la stesura delle idee sul progetto)
+
+* ESP32
+* Sensore a ultrasuoni HC-SR04
+* Sensore di temperatura DS18B20
+* Display LCD 16×2 con adattatore I²C
+* Breadboard e cavi di collegamento
+* LED e resistenza da 1 kΩ
+
+Funzionamento
+Il sensore a ultrasuoni invia un impulso e misura il tempo impiegato dall’eco per tornare. Il DS18B20 rileva la temperatura; il programma la utilizza per determinare la velocità del suono e calcolare la distanza. Poiché il tempo misurato comprende l’andata e il ritorno dell’impulso, se ne considera la metà nel calcolo.
+La misurazione viene ripetuta ogni due secondi. Se la distanza calcolata non è valida, per esempio se è negativa o fuori dall’intervallo previsto, il sistema visualizza un messaggio di errore.
+Software e visualizzazione
+Il programma dovrà gestire i sensori e il display, collegare l’ESP32 alla rete Wi-Fi e rendere disponibili i dati su una pagina web. La pagina mostrerà la distanza, la temperatura e la velocità del suono corrispondente a quella temperatura.
+Per realizzare i collegamenti sarà necessario verificare il pinout dell’ESP32 e dei sensori. Il display I²C utilizza le linee dati e clock, oltre all’alimentazione e alla massa. sto facendo questo progetto con TPSIT su GitHub, mi realizzaresti dei codici in programmazione modulare, in modo da caricarli su github
+
+------------------------------ CLAUDE ------------------------------------
+Creo il progetto in modo modulare, con un file `.h/.cpp` per ogni componente, pronto per GitHub.
+
+[Claude ha creato i file del progetto in versione .h/.cpp: Config.h, Misura.h, Temperatura, Ultrasuoni, Display, Led, Rete, ServerWeb, file .ino principale, secrets.h.example, .gitignore, README.md e uno zip]
+
+Ho creato il progetto in modo modulare: ogni componente ha il suo `.h/.cpp`, quindi puoi caricare i file su GitHub uno per uno oppure l'intera cartella dallo zip. Non l'ho compilato né provato sull'hardware, quindi alla prima prova potresti dover correggere qualche dettaglio.
+
+**Struttura**
+- `MR_DistanzaTemperatura.ino`: programma principale. Fa una misura ogni 2 secondi con `millis()`, senza bloccare il web server.
+- `Config.h`: pin e costanti (intervallo, limiti 2–400 cm, indirizzo LCD).
+- `Misura.h`: struct condivisa tra i moduli.
+- `Temperatura.*`: lettura del DS18B20.
+- `Ultrasuoni.*`: impulso, tempo dell'eco, velocità del suono `331,3 + 0,606·T` e distanza `(t/2)·v`.
+- `Display.*`: LCD I²C. Mostra distanza, temperatura e velocità, oppure "ERRORE MISURA" se la distanza non è valida.
+- `Led.*`: LED acceso se la misura è valida, spento se c'è un errore.
+- `Rete.*`: connessione Wi-Fi.
+- `ServerWeb.*`: pagina HTML che si aggiorna ogni 2 secondi tramite l'endpoint JSON `/dati`.
+- `secrets.h.example` e `.gitignore`: le credenziali Wi-Fi restano fuori da GitHub. Copia `secrets.h.example` in `secrets.h` e inserisci SSID e password.
+- `README.md`: tabella dei collegamenti, librerie da installare e istruzioni.
+
+**Da ricordare**
+- **Partitore sul pin Echo:** l'HC-SR04 manda 5 V sul pin Echo, ma l'ESP32 regge solo 3,3 V. Collega Echo → 1 kΩ → GPIO18 → 2 kΩ → GND.
+- **Pull-up sul DS18B20:** serve una resistenza da 4,7 kΩ tra la linea dati e 3,3 V.
+- **Indirizzo del display:** l'indirizzo I²C è impostato a `0x27` in `Config.h`. Se il display resta vuoto prova `0x3F`, o usa un I²C scanner.
+- **Librerie:** `OneWire`, `DallasTemperature` e `LiquidCrystal I2C` si installano dalla Gestione librerie di Arduino IDE.
+- **Nome della cartella:** deve chiamarsi `MR_DistanzaTemperatura`, come il file `.ino`.
+- **DS18B20 scollegato:** il programma usa 20 °C come valore di ripiego e lo segnala sul monitor seriale.
+
+Se in classe usate PlatformIO invece di Arduino IDE, posso riorganizzare i file in `src/` e `include/` con un `platformio.ini`.
+
+
+##########################################################################
+ SCAMBIO 2
+##########################################################################
+
+------------------------------ UTENTE ------------------------------------
+allora:MR_DistanzaTemperatura
+[Il messaggio ripete per intero il testo della traccia del progetto riportato
+nello scambio 1 (Obiettivo, Componenti, Funzionamento, Software e
+visualizzazione), seguito da:]
+questo è il progetto scritto nel readme.md di GitHub, mi servirebbe che tu mi scriv i codici per la realizzazione di ciò in programmazione modulare, creami dei codici con il nome del file.ino cosi in programmazione modulare funzionano tutti
+
+------------------------------ CLAUDE ------------------------------------
+Ho riscritto tutto con ogni modulo in un file `.ino`. In Arduino IDE i file `.ino` della stessa cartella diventano schede (tab) dello stesso programma, quindi le funzioni si chiamano tra loro senza `#include`.
+
+[Claude ha creato i file: MR_DistanzaTemperatura.ino, Temperatura.ino, Ultrasuoni.ino, Display.ino, Led.ino, Rete.ino, ServerWeb.ino, README.md e uno zip]
+
+Ho riscritto il progetto con ogni modulo in un file `.ino` separato, nella stessa cartella `MR_DistanzaTemperatura`. Non l'ho compilato né provato sull'hardware, quindi alla prima prova potrebbe servire qualche correzione.
+
+**File**
+- `MR_DistanzaTemperatura.ino`: file principale con librerie, pin, costanti, la struct `Misura`, `setup()` e `loop()`.
+- `Temperatura.ino`: lettura del DS18B20.
+- `Ultrasuoni.ino`: HC-SR04, velocità del suono `331,3 + 0,606·T` e distanza `(t/2)·v`.
+- `Display.ino`: LCD I²C. Mostra distanza, temperatura e velocità, oppure "ERRORE MISURA" se la distanza è negativa o fuori da 2–400 cm.
+- `Led.ino`: LED acceso se la misura è valida, spento se c'è un errore.
+- `Rete.ino`: connessione Wi-Fi.
+- `ServerWeb.ino`: pagina web con distanza, temperatura e velocità del suono, che si aggiorna ogni 2 secondi.
+- `README.md`: collegamenti, librerie e istruzioni, da caricare su GitHub.
+
+**Prima di caricare**
+1. Il nome della cartella deve essere uguale a quello del file principale, cioè `MR_DistanzaTemperatura`, altrimenti Arduino IDE non la apre.
+2. In `MR_DistanzaTemperatura.ino` inserisci `WIFI_SSID` e `WIFI_PASSWORD`. Prima di fare il commit su GitHub rimetti i valori fittizi, per non pubblicare la password della rete.
+3. Installa le librerie `OneWire`, `DallasTemperature` e `LiquidCrystal I2C`, e scegli la scheda *ESP32 Dev Module*.
+4. Il pin Echo dell'HC-SR04 va collegato all'ESP32 tramite partitore (1 kΩ + 2 kΩ), perché il sensore manda 5 V mentre i pin dell'ESP32 reggono 3,3 V.
+5. Il DS18B20 vuole una pull-up da 4,7 kΩ tra la linea dati e 3,3 V.
+6. Se il display resta vuoto, in `Config` cioè nel file principale cambia `LCD_ADDRESS` da `0x27` a `0x3F`.
+
+Dato che i moduli condividono i dati tramite la variabile globale `misura`, le funzioni di display e web non hanno parametri.
+
+
+##########################################################################
+ SCAMBIO 3
+##########################################################################
+
+------------------------------ UTENTE ------------------------------------
+mi scriveresti dei commenti ulteriori in questi file dove viene spiegato praticamente tutto ciò che si fa riga per riga
+
+------------------------------ CLAUDE ------------------------------------
+Riscrivo tutti i file mantenendo il codice identico e aggiungendo commenti dettagliati, riga per riga.
+
+[Claude ha riscritto tutti i file .ino con commenti dettagliati e ha rigenerato lo zip]
+
+Ho aggiunto commenti dettagliati a tutti i file `.ino`. Il codice non è cambiato, quindi funziona come prima. Non l'ho ancora compilato né provato sull'hardware.
+
+I commenti sono di tre tipi:
+- **Intestazione di ogni file:** spiega a cosa serve il modulo e il principio fisico o tecnico su cui si basa.
+- **Una spiegazione per ogni funzione:** cosa fa, che parametri riceve e cosa restituisce. In `Ultrasuoni.ino` ci sono anche i passaggi della formula della distanza, compresa la conversione delle unità.
+- **Una nota su ogni riga che serve capire:** spiegano anche i costrutti di programmazione, per esempio `#define`, `struct`, il riferimento `&` in `temperaturaLeggi`, l'operatore `? :`, `snprintf` e il motivo per cui si usa `millis()` invece di `delay()`.
+
+In `ServerWeb.ino` ho commentato anche la parte HTML, CSS e JavaScript della pagina. Quei commenti vengono inviati al browser insieme alla pagina, ma non danno problemi di funzionamento.
+
+Il file `README.md` ora dice che i commenti spiegano il codice riga per riga, e puoi caricare tutto su GitHub.
+
+
+##########################################################################
+ SCAMBIO 4
+##########################################################################
+
+------------------------------ UTENTE ------------------------------------
+io devo avere un solo progetto con poi dei file modulari
+
+------------------------------ CLAUDE ------------------------------------
+Capito: ti serve un solo file di progetto (`MR_DistanzaTemperatura.ino`) e tutto il resto come moduli separati, in coppie `.h` (dichiarazioni) e `.cpp` (codice). Così nel progetto c'è un unico file con `setup()` e `loop()`, e ogni modulo è un blocco a sé che il main richiama con `#include`. Riscrivo tutto in questo modo, con i commenti dettagliati.
+
+[Claude ha creato la versione finale: MR_DistanzaTemperatura.ino + Config.h, Misura.h, Temperatura.h/.cpp, Ultrasuoni.h/.cpp, Display.h/.cpp, Led.h/.cpp, Rete.h/.cpp, ServerWeb.h/.cpp, README.md e uno zip. Il codice completo e' nell'APPENDICE.]
+
+Ora il progetto ha un solo file `.ino`, che contiene solo `setup()` e `loop()` e richiama i moduli. Ogni modulo è una coppia `.h` (elenco delle funzioni) e `.cpp` (codice). Non l'ho compilato né provato sull'hardware, quindi alla prima compilazione potrebbe servire qualche correzione.
+
+| File | Contenuto |
+|---|---|
+| `MR_DistanzaTemperatura.ino` | Unico file di progetto: `setup()`, `loop()` e `eseguiMisura()` |
+| `Config.h` | Pin, credenziali Wi-Fi e costanti (limiti di distanza, intervallo di 2 secondi) |
+| `Misura.h` | Struct con distanza, temperatura, velocità del suono e le due validità |
+| `Temperatura.h/.cpp` | Sensore DS18B20 |
+| `Ultrasuoni.h/.cpp` | HC-SR04, velocità del suono e distanza |
+| `Display.h/.cpp` | Display LCD I²C |
+| `Led.h/.cpp` | LED di stato |
+| `Rete.h/.cpp` | Connessione Wi-Fi |
+| `ServerWeb.h/.cpp` | Pagina web e JSON `/dati` |
+
+I commenti riga per riga ci sono tutti, anche nei file `.h`.
+
+**Prima di caricare**
+1. Inserisci SSID e password in `Config.h`. Prima del commit su GitHub rimetti i valori fittizi, per non pubblicare la password della rete.
+2. La cartella deve chiamarsi `MR_DistanzaTemperatura`, come il file `.ino`, e tutti i file devono stare dentro quella cartella.
+3. Il pin Echo dell'HC-SR04 va collegato all'ESP32 tramite partitore (1 kΩ + 2 kΩ).
+4. Il DS18B20 vuole una pull-up da 4,7 kΩ tra la linea dati e 3,3 V.
+5. Se il display resta vuoto, in `Config.h` cambia `LCD_ADDRESS` da `0x27` a `0x3F`.
+
+Nello zip c'è tutto già nella struttura giusta, pronto da caricare su GitHub.
+
+
+##########################################################################
+ SCAMBIO 5
+##########################################################################
+
+------------------------------ UTENTE ------------------------------------
+invece mi creeresti un file da incollare su github che riguarda la nostra chat, domanda e risposta grazie
+
+------------------------------ CLAUDE ------------------------------------
+[Claude ha creato il file CHAT_DOMANDE_E_RISPOSTE.md, con un riassunto in formato domanda/risposta della chat]
+
+Ho creato `CHAT_DOMANDE_E_RISPOSTE.md`, un file in formato Markdown che GitHub mostra già formattato. Puoi caricarlo nel repository insieme al progetto oppure incollarne il contenuto in un file nuovo.
+
+Contiene le quattro richieste della chat, ognuna con la sua domanda e la sua risposta:
+1. il codice modulare del progetto;
+2. i moduli scritti come file `.ino`;
+3. i commenti riga per riga;
+4. un solo progetto con file modulari `.h/.cpp`.
+
+In fondo ci sono anche le formule, la struttura finale dei file e le note importanti, come l'avviso di non pubblicare la password del Wi-Fi.
+
+Il file dice che il codice è stato scritto con l'aiuto di un assistente AI, e l'ho lasciato scritto in modo esplicito. Se per la consegna non vuoi che compaia, togli quella frase all'inizio.
+
+
+##########################################################################
+ SCAMBIO 6
+##########################################################################
+
+------------------------------ UTENTE ------------------------------------
+no il read me ce lo ho gia, mi servesolo che mi fai un file di testo in cui incolli tutto quello che ti ho chiesto e come mi hai risposto fino ad ora
+
+------------------------------ CLAUDE ------------------------------------
+[Claude ha creato questo file di testo, CHAT_COMPLETA.txt]
+
+
+
+##########################################################################
+ APPENDICE - CODICE COMPLETO DELLA VERSIONE FINALE DEL PROGETTO
+##########################################################################
+
+
+==========================================================================
+ FILE: MR_DistanzaTemperatura.ino
+==========================================================================
+
+// =====================================================================
+//  MR_DistanzaTemperatura  -  UNICO FILE DI PROGETTO (programma principale)
+// =====================================================================
+//  Cosa fa il progetto:
+//   - misura la temperatura con il sensore DS18B20;
+//   - con la temperatura calcola la velocita' del suono;
+//   - misura il tempo dell'eco con l'HC-SR04 e calcola la distanza;
+//   - mostra i risultati su un display LCD 16x2 e su una pagina web.
+//
+//  Programmazione modulare:
+//   Questo e' l'unico file .ino. Contiene solo setup() e loop() e
+//   "coordina" i moduli, ognuno composto da una coppia .h/.cpp:
+//     Config.h          -> pin, Wi-Fi e costanti
+//     Misura.h          -> struttura con i risultati di una misura
+//     Temperatura.*     -> sensore DS18B20
+//     Ultrasuoni.*      -> sensore HC-SR04 e calcolo della distanza
+//     Display.*         -> display LCD I2C
+//     Led.*             -> LED di stato
+//     Rete.*            -> connessione Wi-Fi
+//     ServerWeb.*       -> pagina web
+// =====================================================================
+
+// "#include "file.h"" carica le dichiarazioni di un modulo, cosi' il main
+// puo' usarne le funzioni. Le virgolette indicano file della nostra cartella.
+#include "Config.h"
+#include "Misura.h"
+#include "Temperatura.h"
+#include "Ultrasuoni.h"
+#include "Display.h"
+#include "Led.h"
+#include "Rete.h"
+#include "ServerWeb.h"
+
+unsigned long ultimaMisuraMs = 0;   // istante (in ms) dell'ultima misura eseguita
+bool reteOk = false;                // true se il Wi-Fi si e' connesso
+
+
+// =====================================================================
+//  eseguiMisura(): legge i sensori e restituisce una struttura Misura
+// =====================================================================
+Misura eseguiMisura() {
+  // Crea una Misura con valori iniziali: temperatura 0, velocita' 0,
+  // distanza -1 (non valida), temperatura non valida, distanza non valida.
+  Misura m = {0, 0, -1, false, false};
+
+  // 1) TEMPERATURA -> VELOCITA' DEL SUONO
+  // temperaturaLeggi scrive il valore in m.temperaturaC e ritorna true/false
+  // per dire se la lettura e' valida.
+  m.temperaturaValida = temperaturaLeggi(m.temperaturaC);
+
+  if (!m.temperaturaValida) {   // "!" significa NOT: se la lettura NON e' valida...
+    m.temperaturaC = 20.0f;     // ...usiamo 20 gradi come valore di ripiego
+  }
+
+  // Calcola la velocita' del suono alla temperatura misurata
+  m.velocitaSuonoMs = calcolaVelocitaSuono(m.temperaturaC);
+
+  // 2) DISTANZA
+  unsigned long tempoUs = ultrasuoniLeggiTempoUs();   // tempo dell'eco in microsecondi
+  m.distanzaCm = calcolaDistanzaCm(tempoUs, m.velocitaSuonoMs);
+  m.distanzaValida = distanzaValida(m.distanzaCm);    // controlla che sia nel range
+
+  return m;   // restituisce la misura completa
+}
+
+
+// =====================================================================
+//  setup(): viene eseguita UNA SOLA VOLTA all'accensione dell'ESP32
+// =====================================================================
+void setup() {
+  Serial.begin(115200);   // avvia il monitor seriale a 115200 baud (messaggi di debug)
+
+  ledInit();              // configura il pin del LED          (modulo Led)
+  displayInit();          // avvia il display LCD              (modulo Display)
+  temperaturaInit();      // avvia il sensore DS18B20          (modulo Temperatura)
+  ultrasuoniInit();       // configura i pin dell'HC-SR04      (modulo Ultrasuoni)
+
+  // Messaggio sul display mentre ci colleghiamo al Wi-Fi
+  displayMostraMessaggio("Connessione WiFi", "in corso...");
+
+  reteOk = reteConnetti();           // prova a connettersi; ritorna true/false (modulo Rete)
+  if (reteOk) {                      // SE la connessione e' riuscita...
+    serverWebInit();                 // ...avvia il server web (modulo ServerWeb)
+    // Mostra l'indirizzo IP sul display: serve per aprire la pagina dal browser.
+    displayMostraMessaggio("WiFi OK - IP:", reteIndirizzoIP());
+    Serial.print("IP: ");            // stampa sul monitor seriale (senza andare a capo)
+    Serial.println(reteIndirizzoIP());   // stampa l'IP e va a capo
+  } else {                           // ALTRIMENTI...
+    displayMostraErrore("WiFi non", "disponibile");
+    Serial.println("WiFi non disponibile");
+  }
+  delay(2500);   // pausa di 2,5 secondi per lasciare il tempo di leggere l'IP
+}
+
+
+// =====================================================================
+//  loop(): viene ripetuta all'infinito dopo setup()
+// =====================================================================
+void loop() {
+  // Se siamo online, dobbiamo controllare di continuo se un browser chiede
+  // la pagina. Questa chiamata va fatta il piu' spesso possibile.
+  if (reteOk) serverWebLoop();
+
+  // millis() restituisce i millisecondi passati dall'accensione.
+  // Se e' passato almeno INTERVALLO_MISURA_MS dall'ultima misura, ne facciamo
+  // una nuova. Cosi' NON usiamo delay(): il server web resta sempre reattivo.
+  if (millis() - ultimaMisuraMs >= INTERVALLO_MISURA_MS) {
+    ultimaMisuraMs = millis();       // memorizza l'istante di questa misura
+
+    Misura m = eseguiMisura();       // legge i sensori e calcola i risultati
+
+    if (m.distanzaValida) {          // misura corretta
+      displayMostraMisura(m);        // scrive distanza, temperatura e velocita' sul display
+      ledImposta(true);              // LED acceso
+    } else {                         // misura NON corretta
+      // Operatore "? :": se la distanza e' negativa (nessun eco) scrive "Nessun eco",
+      // altrimenti (valore fuori dall'intervallo) scrive "Fuori range".
+      displayMostraErrore("ERRORE MISURA", m.distanzaCm < 0 ? "Nessun eco" : "Fuori range");
+      ledImposta(false);             // LED spento
+    }
+
+    if (!m.temperaturaValida) {      // avviso se il DS18B20 non risponde
+      Serial.println("Attenzione: DS18B20 non rilevato, uso 20 C");
+    }
+
+    // printf formatta il testo: %.1f = decimale con 1 cifra, %d = intero
+    // (true/false diventano 1/0), \n = vai a capo.
+    Serial.printf("T=%.1f C  v=%.1f m/s  d=%.1f cm  valida=%d\n",
+                  m.temperaturaC, m.velocitaSuonoMs, m.distanzaCm, m.distanzaValida);
+
+    serverWebAggiorna(m);            // passa la misura al server web per la pagina
+  }
+}
+
+
+==========================================================================
+ FILE: Config.h
+==========================================================================
+
+// =====================================================================
+//  Config.h  -  Tutti i parametri di configurazione del progetto
+// =====================================================================
+//  Se devi cambiare un pin, il Wi-Fi o un limite di misura, lo fai
+//  SOLO in questo file: i moduli leggono da qui i loro valori.
+// =====================================================================
+
+#pragma once
+// "#pragma once" = questo file viene incluso una sola volta, anche se
+// piu' moduli scrivono #include "Config.h" (evita errori di duplicati).
+
+// ---------- Credenziali Wi-Fi ----------
+// "#define NOME valore" crea una costante: il compilatore sostituisce NOME col valore.
+// NON pubblicare su GitHub la password vera della tua rete!
+#define WIFI_SSID      "NomeRete"       // nome della rete Wi-Fi
+#define WIFI_PASSWORD  "PasswordRete"   // password della rete Wi-Fi
+
+// ---------- Pin dell'ESP32 (numeri GPIO) ----------
+#define PIN_TRIG       5    // HC-SR04 Trig: invia l'impulso di avvio
+#define PIN_ECHO       18   // HC-SR04 Echo: riceve l'eco (serve partitore 5V -> 3.3V!)
+#define PIN_DS18B20    4    // DS18B20 linea dati (pull-up 4.7k verso 3.3V)
+#define PIN_LED        19   // LED (con resistenza da 1k in serie)
+#define PIN_SDA        21   // linea dati I2C (SDA) del display
+#define PIN_SCL        22   // linea clock I2C (SCL) del display
+
+// ---------- Display LCD I2C ----------
+#define LCD_ADDRESS    0x27 // indirizzo I2C del display (se non funziona prova 0x3F)
+#define LCD_COLONNE    16   // caratteri per riga
+#define LCD_RIGHE      2    // numero di righe
+
+// ---------- Parametri della misura ----------
+#define INTERVALLO_MISURA_MS  2000     // una misura ogni 2000 ms = 2 secondi
+#define DISTANZA_MIN_CM       2.0f     // sotto i 2 cm l'HC-SR04 non e' affidabile
+#define DISTANZA_MAX_CM       400.0f   // sopra i 400 cm l'HC-SR04 non e' affidabile
+#define TIMEOUT_ECHO_US       30000UL  // attesa massima dell'eco: 30000 microsecondi
+                                       // ("f" = numero decimale, "UL" = intero lungo senza segno)
+
+// ---------- Parametri di rete ----------
+#define WIFI_TIMEOUT_MS       15000    // dopo 15 secondi smettiamo di provare a connetterci
+#define PORTA_WEB             80       // porta standard del protocollo HTTP
+
+
+==========================================================================
+ FILE: Misura.h
+==========================================================================
+
+// =====================================================================
+//  Misura.h  -  Struttura dati condivisa tra i moduli
+// =====================================================================
+//  Una "struct" e' un contenitore che raggruppa piu' variabili sotto un
+//  unico nome. Qui raggruppiamo tutti i risultati di una misura, cosi'
+//  i moduli (display, web...) si passano un solo oggetto.
+// =====================================================================
+
+#pragma once
+
+struct Misura {
+  float temperaturaC;       // temperatura in gradi Celsius
+  float velocitaSuonoMs;    // velocita' del suono in metri al secondo
+  float distanzaCm;         // distanza in centimetri
+  bool  temperaturaValida;  // true se il DS18B20 ha risposto correttamente
+  bool  distanzaValida;     // true se la distanza e' nell'intervallo previsto
+};
+
+
+==========================================================================
+ FILE: Temperatura.h
+==========================================================================
+
+// =====================================================================
+//  Temperatura.h  -  Dichiarazioni del modulo sensore DS18B20
+//  Un file .h elenca QUALI funzioni offre il modulo (l'"indice");
+//  il codice vero si trova in Temperatura.cpp.
+// =====================================================================
+
+#pragma once
+#include <Arduino.h>   // tipi e funzioni base di Arduino
+
+void temperaturaInit();                 // avvia il sensore (da chiamare nel setup)
+bool temperaturaLeggi(float &tempC);    // legge la temperatura; true se la lettura e' valida
+
+
+==========================================================================
+ FILE: Temperatura.cpp
+==========================================================================
+
+// =====================================================================
+//  Temperatura.cpp  -  Codice del modulo sensore di temperatura DS18B20
+// =====================================================================
+//  Il DS18B20 comunica con un solo filo dati (protocollo 1-Wire) e
+//  restituisce la temperatura gia' in gradi Celsius.
+// =====================================================================
+
+#include "Temperatura.h"          // le dichiarazioni di questo modulo
+#include "Config.h"               // per PIN_DS18B20
+#include <OneWire.h>              // protocollo 1-Wire
+#include <DallasTemperature.h>    // funzioni pronte per il DS18B20
+
+// "static" = queste variabili sono PRIVATE del modulo: gli altri file non le vedono.
+static OneWire oneWire(PIN_DS18B20);          // gestisce il protocollo 1-Wire sul pin del DS18B20
+static DallasTemperature sensore(&oneWire);   // usa oneWire per parlare col sensore
+                                              // ("&oneWire" passa l'indirizzo dell'oggetto)
+
+// ---------------------------------------------------------------------
+//  temperaturaInit(): da chiamare una volta nel setup()
+// ---------------------------------------------------------------------
+void temperaturaInit() {
+  sensore.begin();             // avvia la libreria e cerca i sensori sulla linea
+  sensore.setResolution(10);   // 10 bit: precisione 0.25 gradi, conversione veloce (~190 ms)
+}
+
+// ---------------------------------------------------------------------
+//  temperaturaLeggi(): legge la temperatura.
+//  "float &tempC" e' un RIFERIMENTO (la &): la funzione modifica
+//  direttamente la variabile passata dal chiamante, non una copia.
+//  Ritorna true se la lettura e' valida, false altrimenti.
+// ---------------------------------------------------------------------
+bool temperaturaLeggi(float &tempC) {
+  sensore.requestTemperatures();             // ordina al sensore di misurare e attende
+  float t = sensore.getTempCByIndex(0);      // legge il valore del primo sensore (indice 0)
+
+  // DEVICE_DISCONNECTED_C (-127) e' il valore che la libreria restituisce se il sensore
+  // e' scollegato. Il DS18B20 misura da -55 a +125 gradi: fuori da qui e' un errore.
+  // "||" significa OR: basta che UNA condizione sia vera.
+  if (t == DEVICE_DISCONNECTED_C || t < -55.0f || t > 125.0f) {
+    return false;   // lettura NON valida: tempC non viene modificata
+  }
+
+  tempC = t;        // lettura valida: salva il valore nella variabile del chiamante
+  return true;
+}
+
+
+==========================================================================
+ FILE: Ultrasuoni.h
+==========================================================================
+
+// =====================================================================
+//  Ultrasuoni.h  -  Dichiarazioni del modulo sensore HC-SR04
+// =====================================================================
+
+#pragma once
+#include <Arduino.h>
+
+void          ultrasuoniInit();                                          // configura i pin
+unsigned long ultrasuoniLeggiTempoUs();                                  // tempo andata+ritorno (0 = nessun eco)
+float         calcolaVelocitaSuono(float tempC);                         // velocita' del suono in m/s
+float         calcolaDistanzaCm(unsigned long tempoUs, float velocitaMs);// distanza in cm
+bool          distanzaValida(float distanzaCm);                          // true se nel range previsto
+
+
+==========================================================================
+ FILE: Ultrasuoni.cpp
+==========================================================================
+
+// =====================================================================
+//  Ultrasuoni.cpp  -  Codice del modulo HC-SR04 e calcolo della distanza
+// =====================================================================
+//  Principio: il sensore emette un impulso ultrasonico e misura quanto
+//  tempo passa prima che l'eco torni indietro. Conoscendo la velocita'
+//  del suono si ricava la distanza:   distanza = velocita' x tempo.
+// =====================================================================
+
+#include "Ultrasuoni.h"
+#include "Config.h"   // per i pin e le costanti di misura
+
+// ---------------------------------------------------------------------
+//  ultrasuoniInit(): configura i pin del sensore (da chiamare nel setup)
+// ---------------------------------------------------------------------
+void ultrasuoniInit() {
+  pinMode(PIN_TRIG, OUTPUT);     // Trig e' un'USCITA: l'ESP32 manda il comando di avvio
+  pinMode(PIN_ECHO, INPUT);      // Echo e' un INGRESSO: l'ESP32 legge la durata dell'eco
+  digitalWrite(PIN_TRIG, LOW);   // parte da livello basso (a riposo)
+}
+
+// ---------------------------------------------------------------------
+//  ultrasuoniLeggiTempoUs(): fa una misura e restituisce il tempo di
+//  andata e ritorno dell'impulso in MICROSECONDI.
+//  Ritorna 0 se l'eco non torna entro il timeout (nessun ostacolo).
+// ---------------------------------------------------------------------
+unsigned long ultrasuoniLeggiTempoUs() {
+  digitalWrite(PIN_TRIG, LOW);    // assicura che Trig parta da basso
+  delayMicroseconds(2);           // attende 2 microsecondi per stabilizzare il segnale
+  digitalWrite(PIN_TRIG, HIGH);   // alza Trig...
+  delayMicroseconds(10);          // ...per 10 microsecondi: e' l'impulso richiesto dal sensore
+  digitalWrite(PIN_TRIG, LOW);    // riabbassa Trig: il sensore ora emette gli ultrasuoni
+
+  // pulseIn misura per quanti microsecondi il pin Echo resta a livello ALTO:
+  // quella durata e' il tempo di andata e ritorno. Il terzo parametro e' il
+  // timeout: se l'eco non arriva entro TIMEOUT_ECHO_US, restituisce 0.
+  return pulseIn(PIN_ECHO, HIGH, TIMEOUT_ECHO_US);
+}
+
+// ---------------------------------------------------------------------
+//  calcolaVelocitaSuono(): velocita' del suono in m/s a una data temperatura.
+//  Formula approssimata:   v = 331.3 + 0.606 * T      (T in gradi Celsius)
+//   - 331.3 m/s e' la velocita' a 0 gradi;
+//   - per ogni grado in piu' aumenta di circa 0.606 m/s.
+//  Esempio: a 20 gradi -> 331.3 + 0.606*20 = 343.42 m/s.
+// ---------------------------------------------------------------------
+float calcolaVelocitaSuono(float tempC) {
+  return 331.3f + 0.606f * tempC;
+}
+
+// ---------------------------------------------------------------------
+//  calcolaDistanzaCm(): calcola la distanza in centimetri.
+//  Parametri: tempoUs = tempo andata+ritorno (microsecondi),
+//             velocitaMs = velocita' del suono (metri al secondo).
+//
+//  Passaggi:
+//   1) il tempo misurato comprende ANDATA e RITORNO, quindi la distanza
+//      vera corrisponde a META' del tempo:  t / 2;
+//   2) conversione delle unita': 1 m/s = 100 cm / 1.000.000 us = 0.0001 cm/us,
+//      quindi  v[cm/us] = v[m/s] / 10000;
+//   3) distanza[cm] = (t/2) * (v/10000).
+// ---------------------------------------------------------------------
+float calcolaDistanzaCm(unsigned long tempoUs, float velocitaMs) {
+  if (tempoUs == 0) return -1.0f;   // 0 = timeout, nessun eco: ritorna -1 (valore NON valido)
+  return (tempoUs / 2.0f) * (velocitaMs / 10000.0f);
+  // Si scrive "2.0f" e non "2" per forzare una divisione con virgola: con due
+  // interi il risultato verrebbe troncato (es. 5/2 = 2 invece di 2.5).
+}
+
+// ---------------------------------------------------------------------
+//  distanzaValida(): controlla che la distanza sia nell'intervallo previsto.
+//  "&&" significa AND: servono TUTTE E DUE le condizioni vere.
+//  Una distanza negativa (-1 = nessun eco) viene scartata dal primo confronto.
+// ---------------------------------------------------------------------
+bool distanzaValida(float distanzaCm) {
+  return (distanzaCm >= DISTANZA_MIN_CM && distanzaCm <= DISTANZA_MAX_CM);
+}
+
+
+==========================================================================
+ FILE: Display.h
+==========================================================================
+
+// =====================================================================
+//  Display.h  -  Dichiarazioni del modulo display LCD 16x2 I2C
+// =====================================================================
+
+#pragma once
+#include "Misura.h"   // serve per il tipo "Misura"
+
+void displayInit();                                          // avvia I2C e display
+void displayMostraMisura(const Misura &m);                   // mostra una misura valida
+void displayMostraErrore(const char *riga1, const char *riga2);    // mostra un messaggio di errore
+void displayMostraMessaggio(const char *riga1, const char *riga2); // mostra un messaggio generico
+
+
+==========================================================================
+ FILE: Display.cpp
+==========================================================================
+
+// =====================================================================
+//  Display.cpp  -  Codice del modulo display LCD 16x2 con adattatore I2C
+// =====================================================================
+//  Il display ha 2 righe da 16 caratteri. L'adattatore I2C permette di
+//  pilotarlo con soli 2 fili dati (SDA e SCL) piu' alimentazione e massa.
+// =====================================================================
+
+#include "Display.h"
+#include "Config.h"
+#include <Wire.h>                 // comunicazione I2C
+#include <LiquidCrystal_I2C.h>    // libreria del display
+
+// Oggetto "lcd" privato del modulo: indirizzo I2C, colonne, righe.
+static LiquidCrystal_I2C lcd(LCD_ADDRESS, LCD_COLONNE, LCD_RIGHE);
+
+// ---------------------------------------------------------------------
+//  scriviRighe(): funzione di appoggio PRIVATA (static) che scrive
+//  due righe di testo. "const char *" e' un testo non modificabile.
+// ---------------------------------------------------------------------
+static void scriviRighe(const char *r1, const char *r2) {
+  lcd.clear();           // cancella tutto il display
+  lcd.setCursor(0, 0);   // cursore: colonna 0, riga 0 (prima riga)
+  lcd.print(r1);         // scrive la prima riga
+  lcd.setCursor(0, 1);   // cursore: colonna 0, riga 1 (seconda riga)
+  lcd.print(r2);         // scrive la seconda riga
+}
+
+// ---------------------------------------------------------------------
+//  displayInit(): avvia il bus I2C e il display (da chiamare nel setup)
+// ---------------------------------------------------------------------
+void displayInit() {
+  Wire.begin(PIN_SDA, PIN_SCL);   // avvia l'I2C dell'ESP32 sui pin SDA (21) e SCL (22)
+  lcd.init();                     // inizializza il display
+  lcd.backlight();                // accende la retroilluminazione
+}
+
+// ---------------------------------------------------------------------
+//  displayMostraMisura(): mostra distanza, temperatura e velocita' del suono.
+//  "const Misura &m" = riceve la misura per riferimento (senza copiarla) e
+//  "const" garantisce che questa funzione non la modifichi.
+// ---------------------------------------------------------------------
+void displayMostraMisura(const Misura &m) {
+  char r1[17], r2[17];   // due vettori di 17 caratteri: 16 visibili + 1 terminatore '\0'
+
+  // snprintf scrive un testo formattato in un vettore, senza superarne la dimensione.
+  //  %6.1f = numero decimale su almeno 6 caratteri con 1 cifra dopo la virgola
+  //  %4.1f = su 4 caratteri;   %5.1f = su 5 caratteri
+  snprintf(r1, sizeof(r1), "Dist: %6.1f cm", m.distanzaCm);
+  // Esempio r1: "Dist:  123.4 cm"
+
+  snprintf(r2, sizeof(r2), "T:%4.1fC %5.1fm/s", m.temperaturaC, m.velocitaSuonoMs);
+  // Esempio r2: "T:22.5C 344.9m/s"  (16 caratteri esatti)
+
+  scriviRighe(r1, r2);   // scrive le due righe sul display
+}
+
+// Messaggio di errore (es. "ERRORE MISURA" / "Nessun eco")
+void displayMostraErrore(const char *riga1, const char *riga2) {
+  scriviRighe(riga1, riga2);
+}
+
+// Messaggio generico (es. "Connessione WiFi" / "in corso...")
+void displayMostraMessaggio(const char *riga1, const char *riga2) {
+  scriviRighe(riga1, riga2);
+}
+
+
+==========================================================================
+ FILE: Led.h
+==========================================================================
+
+// =====================================================================
+//  Led.h  -  Dichiarazioni del modulo LED di stato
+//  LED acceso = misura valida, LED spento = errore
+// =====================================================================
+
+#pragma once
+
+void ledInit();              // configura il pin del LED
+void ledImposta(bool acceso);// true = accende, false = spegne
+
+
+==========================================================================
+ FILE: Led.cpp
+==========================================================================
+
+// =====================================================================
+//  Led.cpp  -  Codice del modulo LED di stato
+// =====================================================================
+
+#include "Led.h"
+#include "Config.h"
+#include <Arduino.h>   // per pinMode, digitalWrite, HIGH, LOW
+
+// ---------------------------------------------------------------------
+//  ledInit(): configura il pin del LED (da chiamare nel setup)
+// ---------------------------------------------------------------------
+void ledInit() {
+  pinMode(PIN_LED, OUTPUT);     // il pin del LED e' un'uscita
+  digitalWrite(PIN_LED, LOW);   // all'inizio il LED e' spento
+}
+
+// ---------------------------------------------------------------------
+//  ledImposta(): accende o spegne il LED.
+//  Operatore "? :": se acceso e' true scrive HIGH (3.3 V), altrimenti LOW (0 V).
+// ---------------------------------------------------------------------
+void ledImposta(bool acceso) {
+  digitalWrite(PIN_LED, acceso ? HIGH : LOW);
+}
+
+
+==========================================================================
+ FILE: Rete.h
+==========================================================================
+
+// =====================================================================
+//  Rete.h  -  Dichiarazioni del modulo connessione Wi-Fi
+// =====================================================================
+
+#pragma once
+
+bool        reteConnetti();       // true se connesso entro il timeout
+const char* reteIndirizzoIP();    // indirizzo IP come testo (es. "192.168.1.25")
+
+
+==========================================================================
+ FILE: Rete.cpp
+==========================================================================
+
+// =====================================================================
+//  Rete.cpp  -  Codice del modulo connessione Wi-Fi
+// =====================================================================
+
+#include "Rete.h"
+#include "Config.h"   // per WIFI_SSID, WIFI_PASSWORD, WIFI_TIMEOUT_MS
+#include <WiFi.h>     // libreria Wi-Fi dell'ESP32
+
+// ---------------------------------------------------------------------
+//  reteConnetti(): collega l'ESP32 alla rete Wi-Fi.
+//  Ritorna true se si connette entro WIFI_TIMEOUT_MS, false altrimenti.
+// ---------------------------------------------------------------------
+bool reteConnetti() {
+  WiFi.mode(WIFI_STA);                   // modalita' "station": l'ESP32 e' un client della rete
+                                         // (come un telefono), non crea una rete propria
+  WiFi.begin(WIFI_SSID, WIFI_PASSWORD);  // avvia il tentativo di connessione
+
+  unsigned long inizio = millis();       // memorizza l'istante di inizio per il timeout
+
+  // Finche' lo stato NON e' "connesso" (WL_CONNECTED)...
+  while (WiFi.status() != WL_CONNECTED) {
+    if (millis() - inizio > WIFI_TIMEOUT_MS) {
+      return false;                      // tempo scaduto: rinuncia
+    }
+    delay(250);                          // attende 250 ms prima di ricontrollare
+  }
+  return true;                           // il ciclo e' finito: siamo connessi
+}
+
+// ---------------------------------------------------------------------
+//  reteIndirizzoIP(): restituisce l'IP assegnato all'ESP32 come testo.
+//  Va scritto nel browser per vedere la pagina web.
+// ---------------------------------------------------------------------
+const char* reteIndirizzoIP() {
+  static char buf[16];   // "static": il vettore resta in memoria anche dopo la fine della funzione
+                         // (16 caratteri bastano per "255.255.255.255" + terminatore)
+
+  // Copia l'IP (convertito in testo) dentro buf, al massimo 15 caratteri.
+  strncpy(buf, WiFi.localIP().toString().c_str(), sizeof(buf) - 1);
+  buf[sizeof(buf) - 1] = '\0';   // garantisce che il testo termini correttamente
+  return buf;
+}
+
+
+==========================================================================
+ FILE: ServerWeb.h
+==========================================================================
+
+// =====================================================================
+//  ServerWeb.h  -  Dichiarazioni del modulo web server
+//  Indirizzi serviti:  "/" = pagina HTML,  "/dati" = valori in JSON
+// =====================================================================
+
+#pragma once
+#include "Misura.h"
+
+void serverWebInit();                      // registra gli indirizzi e avvia il server
+void serverWebLoop();                      // da chiamare di continuo nel loop()
+void serverWebAggiorna(const Misura &m);   // salva l'ultima misura da mostrare sulla pagina
+
+
+==========================================================================
+ FILE: ServerWeb.cpp
+==========================================================================
+
+// =====================================================================
+//  ServerWeb.cpp  -  Codice del modulo web server
+// =====================================================================
+//  L'ESP32 funziona da piccolo server web con due "indirizzi":
+//    /       -> restituisce la pagina HTML (grafica);
+//    /dati   -> restituisce i valori misurati in formato JSON.
+//  La pagina, ogni 2 secondi, chiede /dati e aggiorna i numeri mostrati,
+//  senza dover ricaricare la pagina.
+// =====================================================================
+
+#include "ServerWeb.h"
+#include "Config.h"
+#include <WebServer.h>   // libreria del server web dell'ESP32
+
+// Server web privato del modulo, in ascolto sulla porta PORTA_WEB (80).
+static WebServer server(PORTA_WEB);
+
+// Copia locale dell'ultima misura ricevuta dal main. Valori iniziali:
+// temperatura 0, velocita' 0, distanza 0, nessuna valida.
+static Misura ultima = {0, 0, 0, false, false};
+
+// ---------------------------------------------------------------------
+//  PAGINA HTML
+//  R"rawliteral( ... )rawliteral" e' una "stringa grezza": permette di
+//  scrivere testo su piu' righe con virgolette senza conflitti.
+//  PROGMEM la memorizza nella memoria flash invece che nella RAM.
+// ---------------------------------------------------------------------
+static const char PAGINA[] PROGMEM = R"rawliteral(
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<!-- Rende la pagina adatta allo schermo del telefono -->
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Distanza e Temperatura</title>
+<style>
+  /* Stile generale: sfondo scuro, testo chiaro, tutto centrato */
+  body{font-family:Arial,sans-serif;background:#10161d;color:#e8eef4;text-align:center;margin:0;padding:20px}
+  h1{font-size:1.4rem}
+  /* ".card" = riquadro che contiene un valore */
+  .card{background:#1b2531;border-radius:12px;padding:16px;margin:12px auto;max-width:360px}
+  /* ".valore" = numero grande e azzurro */
+  .valore{font-size:2.4rem;font-weight:bold;color:#4fc3f7}
+  /* ".errore" = colore rosso, usato quando la misura non e' valida */
+  .errore{color:#ff5252}
+  small{color:#8a9bb0}
+</style>
+</head>
+<body>
+<h1>MR_DistanzaTemperatura</h1>
+<!-- Tre riquadri: ogni numero ha un "id" per poterlo modificare da JavaScript -->
+<div class="card"><small>Distanza</small><div class="valore" id="dist">--</div></div>
+<div class="card"><small>Temperatura</small><div class="valore" id="temp">--</div></div>
+<div class="card"><small>Velocit&agrave; del suono</small><div class="valore" id="vel">--</div></div>
+<small id="stato"></small>
+<script>
+// Funzione che chiede i dati all'ESP32 e aggiorna la pagina
+async function aggiorna(){
+  try{
+    // Richiesta HTTP all'indirizzo /dati e attesa della risposta
+    const r = await fetch('/dati');
+    // Trasforma il testo JSON ricevuto in un oggetto JavaScript "d"
+    const d = await r.json();
+
+    const dist = document.getElementById('dist');   // trova il riquadro della distanza
+    if(d.distanzaValida){
+      // toFixed(1) = 1 cifra decimale
+      dist.textContent = d.distanza.toFixed(1)+' cm';
+      dist.className='valore';                      // stile normale
+    } else {
+      dist.textContent='ERRORE';                    // messaggio di errore
+      dist.className='valore errore';               // stile rosso
+    }
+    // \u00B0 e' il simbolo del grado
+    document.getElementById('temp').textContent = d.temperaturaValida ? d.temperatura.toFixed(1)+' \u00B0C' : 'ERRORE';
+    document.getElementById('vel').textContent  = d.temperaturaValida ? d.velocitaSuono.toFixed(1)+' m/s' : '--';
+    // Mostra l'ora dell'ultimo aggiornamento
+    document.getElementById('stato').textContent = 'Aggiornato: '+new Date().toLocaleTimeString();
+  }catch(e){
+    // Se la richiesta fallisce (es. ESP32 spento) avvisa l'utente
+    document.getElementById('stato').textContent='Connessione persa';
+  }
+}
+aggiorna();                    // primo aggiornamento appena la pagina si apre
+setInterval(aggiorna, 2000);   // poi ripete ogni 2000 ms (2 secondi)
+</script>
+</body>
+</html>
+)rawliteral";
+
+// ---------------------------------------------------------------------
+//  gestisciRoot(): eseguita quando il browser chiede l'indirizzo "/"
+// ---------------------------------------------------------------------
+static void gestisciRoot() {
+  // 200 = "tutto ok"; "text/html" indica che inviamo una pagina web;
+  // send_P invia un testo che si trova in memoria PROGMEM.
+  server.send_P(200, "text/html", PAGINA);
+}
+
+// ---------------------------------------------------------------------
+//  gestisciDati(): eseguita quando il browser chiede "/dati".
+//  Costruisce un testo JSON con i valori dell'ultima misura. Esempio:
+//   {"distanza":123.4,"temperatura":22.5,"velocitaSuono":344.9,
+//    "distanzaValida":true,"temperaturaValida":true}
+// ---------------------------------------------------------------------
+static void gestisciDati() {
+  char json[220];   // vettore di caratteri che conterra' il testo JSON
+
+  // snprintf sostituisce ogni %.1f con un numero decimale e ogni %s con un testo.
+  // Le virgolette dentro la stringa si scrivono \"
+  snprintf(json, sizeof(json),
+    "{\"distanza\":%.1f,\"temperatura\":%.1f,\"velocitaSuono\":%.1f,"
+    "\"distanzaValida\":%s,\"temperaturaValida\":%s}",
+    ultima.distanzaCm, ultima.temperaturaC, ultima.velocitaSuonoMs,
+    ultima.distanzaValida ? "true" : "false",         // converte il bool in testo
+    ultima.temperaturaValida ? "true" : "false");
+
+  server.send(200, "application/json", json);   // invia il JSON al browser
+}
+
+// ---------------------------------------------------------------------
+//  serverWebInit(): registra gli indirizzi e avvia il server (nel setup)
+// ---------------------------------------------------------------------
+void serverWebInit() {
+  server.on("/", gestisciRoot);       // quando arriva "/" esegui gestisciRoot
+  server.on("/dati", gestisciDati);   // quando arriva "/dati" esegui gestisciDati
+  server.begin();                     // avvia il server
+}
+
+// ---------------------------------------------------------------------
+//  serverWebLoop(): controlla se ci sono richieste dai browser e le
+//  gestisce. Va chiamata di continuo nel loop().
+// ---------------------------------------------------------------------
+void serverWebLoop() {
+  server.handleClient();
+}
+
+// ---------------------------------------------------------------------
+//  serverWebAggiorna(): il main chiama questa funzione dopo ogni misura
+//  per far conoscere al server i valori piu' recenti.
+// ---------------------------------------------------------------------
+void serverWebAggiorna(const Misura &m) {
+  ultima = m;   // copia la misura ricevuta nella variabile del modulo
+}
+
+
+=================== FINE DEL FILE ===================
