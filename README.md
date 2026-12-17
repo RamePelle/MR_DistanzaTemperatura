@@ -21,7 +21,6 @@ La misurazione viene ripetuta ogni due secondi. Se la distanza calcolata non è 
 
 ## Formule
 Velocità del suono: v = 331.3 + 0.606 · T (m/s, T in °C)
-
 Distanza: d = (t / 2) · v (il tempo t comprende andata e ritorno)
 
 ## Software e visualizzazione
