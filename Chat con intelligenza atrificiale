@@ -1,0 +1,30 @@
+Domanda
+Ho questo progetto da realizzare, mi scriveresti in modo piu chiaro e in italiano levando tutte le ripetizioni, 
+mi evidenzieresti anche l'obiettivo dell'esperienza. Non scrivere cose che non c'entrano nulla con quanto scritto sul quaderno, 
+perche il progetto deve essere il piu simile possibile a quanto scritto.
+
+Risposta
+Progetto: misurazione della distanza con correzione della temperatura
+Obiettivo dell’esperienza
+Realizzare un sistema che misuri la distanza di un oggetto con un sensore a ultrasuoni e corregga il calcolo tenendo conto della temperatura, 
+perché la temperatura influenza la velocità del suono. I risultati saranno mostrati su un display e su una pagina web.
+
+Materiale previsto
+ESP32
+Sensore a ultrasuoni HC-SR04
+Sensore di temperatura DS18B20
+Display LCD 16×2 con adattatore I²C
+Breadboard e cavi
+LED e resistenza da 1 kΩ
+
+Funzionamento
+Il sensore a ultrasuoni invia un impulso e misura il tempo impiegato dall’eco per tornare.
+Il sensore DS18B20 rileva la temperatura; il programma la usa per calcolare la velocità del suono e, 
+di conseguenza, la distanza. Poiché l’eco percorre il tragitto di andata e ritorno, il tempo misurato viene considerato per metà nel calcolo della distanza.
+La misurazione viene ripetuta ogni due secondi. Se il valore calcolato non è valido, per esempio se è negativo o supera l’intervallo previsto, 
+il sistema mostra un messaggio di errore.
+Parte software e visualizzazione
+Il programma dovrà gestire i sensori e il display, collegare l’ESP32 alla rete Wi-Fi e mostrare i risultati anche su una pagina web.
+Sia sul display sia sulla pagina web dovranno comparire la distanza, la temperatura e la velocità del suono corrispondente a quella temperatura.
+Per i collegamenti sarà necessario verificare il pinout dei sensori e dell’ESP32; il display I²C utilizza le linee dati e clock, oltre all’alimentazione e 
+alla massa.
