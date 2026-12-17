@@ -5,7 +5,7 @@
 Realizzare un sistema che misuri la distanza di un oggetto con un sensore a ultrasuoni e tenga conto della temperatura nel calcolo, poiché questa influisce sulla velocità del suono. La misurazione sarà visualizzata su un display e su una pagina web.
 
 ## Componenti previsti
-
+(materiali che sono stati ipotizzati durante la stesura delle idee sul progetto)
 - ESP32
 - Sensore a ultrasuoni HC-SR04
 - Sensore di temperatura DS18B20
